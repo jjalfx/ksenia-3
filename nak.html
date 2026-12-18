@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Никита и Ксюша — 8-Bit Dreams</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0f0e17;
+    font-family: "Courier New", Courier, monospace;
+    display: flex;
+    flex-direction: column;
+  }
+  #top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    padding: 7px;
+    background: #181626;
+    border-bottom: 3px solid #353052;
+    z-index: 10;
+  }
+  .loc-btn {
+    background: #27243d;
+    color: #e6e4ff;
+    border: 2px solid #494370;
+    padding: 6px 9px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .loc-btn.active {
+    background: #ff3e6c;
+    color: #fff;
+    border-color: #ffb3c6;
+  }
+  #sound-btn {
+    background: #353052;
+    color: #fff;
+    border: 2px solid #575085;
+    padding: 6px 9px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    width: 100%;
+    min-height: 180px;
+    background: #141322;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #hint-toast {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #12101f;
+    color: #ffe8a3;
+    border: 2px solid #575085;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: bold;
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: 95%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #controls {
+    background: #181626;
+    border-top: 3px solid #353052;
+    padding: 9px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 10;
+  }
+  .slider-box {
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff;
+  }
+  .stage-badge {
+    color: #ff9ebb;
+  }
+  .stage-badge.joy {
+    color: #ffd166;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .step-btn {
+    width: 32px;
+    height: 30px;
+    border: 2px solid #575085;
+    background: #2b2745;
+    color: #fff;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  input[type="range"] {
+    flex: 1;
+    height: 10px;
+    background: #2b2745;
+    border: 2px solid #494370;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 22px;
+    cursor: pointer;
+    border: 2px solid #fff;
+  }
+  #attr-slider::-webkit-slider-thumb { background: #ff3e6c; }
+  #joy-slider::-webkit-slider-thumb { background: #ffbe0b; }
+</style>
+</head>
+<body>
+<div id="top-bar">
+  <button class="loc-btn active" data-loc="class">🏫 Пара</button>
+  <button class="loc-btn" data-loc="park">🌳 Парк</button>
+  <button class="loc-btn" data-loc="home">🏠 Дом</button>
+  <button class="loc-btn" data-loc="roof">🌃 Крыша</button>
+  <button id="sound-btn">🔇</button>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="game"></canvas>
+  <div id="hint-toast">Нажимай на облачко с Ксюшей или на тетрадь!</div>
+</div>
+
+<div id="controls">
+  <div class="slider-box">
+    <div class="slider-head">
+      <span>❤️ ВЛЕЧЕНИЕ</span>
+      <span class="stage-badge" id="attr-stage">2. Симпатия</span>
+    </div>
+    <div class="slider-row">
+      <button class="step-btn" data-target="attr" data-delta="-15">-</button>
+      <input type="range" id="attr-slider" min="0" max="100" value="45">
+      <button class="step-btn" data-target="attr" data-delta="15">+</button>
+    </div>
+  </div>
+  <div class="slider-box">
+    <div class="slider-head">
+      <span>✨ ВАЙБ / РАДОСТЬ</span>
+      <span class="stage-badge joy" id="joy-stage">3. Улыбка</span>
+    </div>
+    <div class="slider-row">
+      <button class="step-btn" data-target="joy" data-delta="-15">-</button>
+      <input type="range" id="joy-slider" min="0" max="100" value="65">
+      <button class="step-btn" data-target="joy" data-delta="15">+</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var toast = document.getElementById('hint-toast');
+  var attrSlider = document.getElementById('attr-slider');
+  var joySlider = document.getElementById('joy-slider');
+  var attrStage = document.getElementById('attr-stage');
+  var joyStage = document.getElementById('joy-stage');
+  var soundBtn = document.getElementById('sound-btn');
+
+  // Фиксированное пиксельное разрешение (настоящий 8-битный крупный пиксель!)
+  var GW = 240;
+  var GH = 150;
+
+  var state = {
+    loc: 'class',
+    attr: 45,
+    joy: 65,
+    time: 0,
+    cloudPulse: 0,
+    writingTimer: 0,
+    teacherLook: false,
+    teacherTimer: 0,
+    particles: [],
+    bgParticles: [],
+    cloudBox: { x: 155, y: 42, r: 44 },
+    itemBox: { x: 0, y: 0, w: 0, h: 0 }
+  };
+
+  for (var i = 0; i < 20; i++) {
+    state.bgParticles.push({
+      x: Math.floor(Math.random() * GW),
+      y: Math.floor(Math.random() * GH),
+      sp: 8 + Math.random() * 14,
+      ph: Math.random() * 6.28
+    });
+  }
+  function px(x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  // Пиксельный контурный блок (чёрная обводка в 1 пиксель)
+  function boxOut(x, y, w, h, fillCol, outCol) {
+    px(x - 1, y, w + 2, h, outCol || '#111116');
+    px(x, y - 1, w, h + 2, outCol || '#111116');
+    px(x, y, w, h, fillCol);
+  }
+
+  // Надёжное пиксельное сердечко (строка 7x6 без вложенных массивов)
+  function drawHeart(cx, cy, col) {
+    var rows = [
+      '0110110',
+      '1111111',
+      '1111111',
+      '0111110',
+      '0011100',
+      '0001000'
+    ];
+    ctx.fillStyle = col;
+    for (var r = 0; r < 6; r++) {
+      for (var c = 0; c < 7; c++) {
+        if (rows[r].charAt(c) === '1') {
+          ctx.fillRect(Math.round(cx + c - 3), Math.round(cy + r - 3), 1, 1);
+        }
+      }
+    }
+  }
+
+  function drawPixelTag(text, cx, cy, bgCol, textCol) {
+    ctx.font = 'bold 8px "Courier New", monospace';
+    var w = Math.ceil(ctx.measureText(text).width) + 6;
+    var x = Math.round(cx - w / 2);
+    var y = Math.round(cy - 5);
+    boxOut(x, y, w, 10, bgCol, '#0d0c14');
+    ctx.fillStyle = textCol || '#ffffff';
+    ctx.fillText(text, x + 3, y + 8);
+  }
+
+  var audioCtx = null;
+  var soundOn = false;
+  var musicTimer = null;
+
+  function beep(freq, dur, vol) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = 'square';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol || 0.02, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  soundBtn.addEventListener('click', function() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    if (soundOn && !musicTimer) {
+      var notes =new Array(330, 392, 494, 523, 494, 392);
+      var idx = 0;
+      musicTimer = setInterval(function() {
+        if (soundOn) {
+          beep(notes[idx % notes.length], 0.25, 0.015);
+          idx++;
+        }
+      }, 700);
+    }
+  });
+
+  function getAttrStageName(v) {
+    if (v < 25) return '1. Дружба';
+    if (v < 55) return '2. Симпатия';
+    if (v < 85) return '3. Влюблённость';
+    return '4. Без ума ❤️';
+  }
+
+  function getJoyStageName(v) {
+    if (v < 25) return '1. Тучка / Грусть';
+    if (v < 55) return '2. Спокойствие';
+    if (v < 85) return '3. Улыбка';
+    return '4. Счастье ✨';
+  }
+
+  function setStats(a, j) {
+    state.attr = Math.max(0, Math.min(100, a));
+    state.joy = Math.max(0, Math.min(100, j));
+    attrSlider.value = state.attr;
+    joySlider.value = state.joy;
+    attrStage.textContent = getAttrStageName(state.attr);
+    joyStage.textContent = getJoyStageName(state.joy);
+  }
+
+  attrSlider.addEventListener('input', function() { setStats(+attrSlider.value, state.joy); });
+  joySlider.addEventListener('input', function() { setStats(state.attr, +joySlider.value); });
+
+  var sBtns = document.querySelectorAll('.step-btn');
+  for (var i = 0; i < sBtns.length; i++) {
+    sBtns[i].addEventListener('click', function() {
+      var d = +this.getAttribute('data-delta');
+      var t = this.getAttribute('data-target');
+      if (t === 'attr') setStats(state.attr + d, state.joy);
+      else setStats(state.attr, state.joy + d);
+      beep(520, 0.08, 0.02);
+    });
+  }
+
+  var hints = {
+    class: 'На паре: тапни по тетради, когда препод оборачивается!',
+    park: 'Парк: Никита на лавочке, тапни по облачку с Ксюшей.',
+    home: 'Дома: нажми на кружку чая для поднятия вайба.',
+    roof: 'Ночная крыша: звёзды и огни города усиливают чувства.'
+  };
+
+  var lBtns = document.querySelectorAll('.loc-btn');
+  for (var j = 0; j < lBtns.length; j++) {
+    lBtns[j].addEventListener('click', function() {
+      for (var k = 0; k < lBtns.length; k++) lBtns[k].classList.remove('active');
+      this.classList.add('active');
+      state.loc = this.getAttribute('data-loc');
+      toast.textContent = hints[state.loc];
+      beep(440, 0.1, 0.02);
+    });
+  }
+  function resizeCanvas() {
+    var wrap = document.getElementById('canvas-wrap');
+    var ratio = wrap.clientWidth / Math.max(1, wrap.clientHeight);
+    GH = 150;
+    GW = Math.max(200, Math.min(320, Math.round(GH * ratio)));
+    canvas.width = GW;
+    canvas.height = GH;
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function spawnParticle(x, y, star) {
+    state.particles.push({
+      x: x + (Math.random() - 0.5) * 24,
+      y: y + (Math.random() - 0.5) * 12,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -14 - Math.random() * 14,
+      life: 1,
+      star: !!star
+    });
+  }
+
+  function drawSceneBg() {
+    if (state.loc === 'class') {
+      // Стена и деревянный пол аудитории
+      px(0, 0, GW, 108, '#dfd3c3');
+      px(0, 108, GW, 42, '#9c7853');
+      px(0, 108, GW, 2, '#5c4329');
+
+      // Школьная доска
+      var bw = 96, bh = 46, bx = 10, by = 18;
+      boxOut(bx, by, bw, bh, '#234d38', '#6e4222');
+      px(bx + 6, by + 10, 26, 2, '#ffffff');
+      px(bx + 6, by + 18, 40, 2, '#a3d9b8');
+      px(bx + 6, by + 26, 18, 2, '#ffffff');
+
+      // Пиксельный преподаватель
+      var tx = bx + bw - 16, ty = by + bh + 4;
+      boxOut(tx - 5, ty - 2, 4, 14, '#2d3748');
+      boxOut(tx + 1, ty - 2, 4, 14, '#2d3748');
+      boxOut(tx - 7, ty - 20, 14, 18, '#4a5568');
+      boxOut(tx - 5, ty - 31, 10, 10, '#f3c69f');
+      px(tx - 6, ty - 33, 12, 4, '#cbd5e0');
+      if (state.teacherLook) {
+        px(tx - 3, ty - 27, 2, 2, '#111');
+        px(tx + 1, ty - 27, 2, 2, '#111');
+        if (state.writingTimer <= 0 && state.attr > 70) {
+          drawPixelTag('?!', tx, ty - 39, '#e53e3e', '#fff');
+        }
+      } else {
+        px(tx - 18, ty - 22, 12, 2, '#ecc94b');
+      }
+    } else if (state.loc === 'park') {
+      // Небо, кусты, трава и тропинка
+      px(0, 0, GW, 86, '#7ec8e3');
+      px(0, 86, GW, 24, '#56a35a');
+      px(0, 110, GW, 40, '#c2a682');
+      px(0, 110, GW, 2, '#877052');
+
+      // Пиксельное дерево слева
+      boxOut(18, 38, 10, 50, '#6b4226');
+      boxOut(6, 12, 42, 28, '#38763d');
+      boxOut(14, 6, 28, 12, '#4ea355');
+
+      // Осенние пиксельные листья
+      for (var i = 0; i < state.bgParticles.length; i++) {
+        var p = state.bgParticles[i];
+        var lx = (p.x + Math.sin(state.time * 1.5 + p.ph) * 6 + GW) % GW;
+        var ly = (p.y + state.time * p.sp) % GH;
+        px(lx, ly, 2, 2, i % 2 === 0 ? '#ed8936' : '#ecc94b');
+      }
+    } else if (state.loc === 'home') {
+      px(0, 0, GW, 110, '#292036');
+      px(0, 110, GW, 40, '#473222');
+      // Окно с луной и звёздами
+      boxOut(12, 18, 52, 46, '#10142b', '#6b472a');
+      px(46, 24, 8, 8, '#fefcbf');
+      px(20, 28, 2, 2, '#fff');
+      px(30, 44, 2, 2, '#fff');
+      px(37, 18, 2, 46, '#6b472a');
+      px(12, 40, 52, 2, '#6b472a');
+    } else if (state.loc === 'roof') {
+      px(0, 0, GW, 110, '#0e1129');
+      for (var s = 0; s < state.bgParticles.length; s++) {
+        var st = state.bgParticles[s];
+        if (Math.sin(state.time * 3 + st.ph) > 0) {
+          px(st.x % GW, st.y % 80, 1, 1, '#fff');
+        }
+      }
+      // Ночные дома с огоньками
+      for (var b = 0; b < 8; b++) {
+        var bw2 = Math.ceil(GW / 8);
+        var bh2 = 24 + ((b * 17) % 34);
+        var bx2 = b * bw2;
+        var by2 = 104 - bh2;
+        px(bx2, by2, bw2, bh2, '#1a1e3d');
+        px(bx2 + 4, by2 + 5, 2, 3, b % 2 === 0 ? '#fbd38d' : '#90cdf4');
+        px(bx2 + 10, by2 + 12, 2, 3, '#fbd38d');
+      }
+      // Крыша и пиксельный парапет
+      px(0, 108, GW, 42, '#2b2f42');
+      boxOut(0, 102, GW, 6, '#4c536e');
+    }
+  }
+  function drawNikita() {
+    var hx = Math.round(GW * 0.28);
+    var hy = 112;
+    var bob = Math.round(Math.sin(state.time * 2.5));
+
+    // Спинка скамейки в парке позади Никиты
+    if (state.loc === 'park') {
+      boxOut(hx - 24, hy - 22, 54, 5, '#8c5327');
+      boxOut(hx - 24, hy - 14, 54, 5, '#8c5327');
+      boxOut(hx - 21, hy - 25, 4, 34, '#4a2e16');
+      boxOut(hx + 23, hy - 25, 4, 34, '#4a2e16');
+    }
+
+    // Ноги Никиты (джинсы и белые кеды) — полностью видны во всех локациях!
+    boxOut(hx - 8, hy - 2, 6, 13, '#2b4c7e');
+    boxOut(hx + 2, hy - 2, 6, 13, '#2b4c7e');
+    boxOut(hx - 9, hy + 11, 8, 4, '#edf2f7');
+    boxOut(hx + 1, hy + 11, 8, 4, '#edf2f7');
+
+    // Сиденье скамейки в парке
+    if (state.loc === 'park') {
+      boxOut(hx - 26, hy - 5, 58, 5, '#a86432');
+      state.itemBox = { x: 0, y: 0, w: 0, h: 0 };
+    }
+
+    // Торс и руки Никиты (синяя толстовка)
+    boxOut(hx - 10, hy - 24 + bob, 20, 21, '#3182ce');
+    boxOut(hx - 14, hy - 22 + bob, 4, 15, '#2b6cb0');
+    boxOut(hx + 10, hy - 22 + bob, 4, 15, '#2b6cb0');
+
+    // Парта или домашний стол перед Никитой (ноги снизу остаются видны!)
+    if (state.loc === 'class') {
+      boxOut(hx - 26, hy - 8, 62, 5, '#b77944');
+      boxOut(hx - 23, hy - 3, 4, 18, '#7a4b2a');
+      boxOut(hx + 29, hy - 3, 4, 18, '#7a4b2a');
+      // Тетрадь
+      var nx = hx + 10, ny = hy - 12;
+      state.itemBox = { x: nx - 4, y: ny - 4, w: 24, h: 12 };
+      boxOut(nx, ny, 16, 4, state.writingTimer > 0 ? '#90cdf4' : '#ffffff');
+    } else if (state.loc === 'home') {
+      boxOut(hx - 26, hy - 8, 62, 5, '#6e472b');
+      boxOut(hx - 23, hy - 3, 4, 18, '#472d1b');
+      boxOut(hx + 29, hy - 3, 4, 18, '#472d1b');
+      // Кружка чая
+      var cx = hx + 16, cy = hy - 15;
+      state.itemBox = { x: cx - 4, y: cy - 4, w: 16, h: 16 };
+      boxOut(cx, cy, 7, 7, '#ed8936');
+      px(cx + 2, cy - 3 - Math.abs(bob), 2, 2, '#ffffff');
+    } else if (state.loc === 'roof') {
+      state.itemBox = { x: 0, y: 0, w: 0, h: 0 };
+    }
+
+    // Шея и голова Никиты (светлый тон кожи)
+    px(hx - 3, hy - 27 + bob, 6, 4, '#fad7b8');
+    boxOut(hx - 9, hy - 44 + bob, 18, 17, '#fad7b8');
+
+    // Румянец от влечения
+    if (state.attr >= 25) {
+      px(hx - 7, hy - 35 + bob, 3, 2, '#ff6b8b');
+      px(hx + 4, hy - 35 + bob, 3, 2, '#ff6b8b');
+    }
+
+    // Глаза Никиты
+    px(hx - 5, hy - 37 + bob, 2, 2, '#111116');
+    px(hx + 3, hy - 37 + bob, 2, 2, '#111116');
+
+    // Рот от радости
+    if (state.joy >= 55) {
+      px(hx - 3, hy - 32 + bob, 6, 2, '#822727');
+      px(hx - 4, hy - 33 + bob, 1, 1, '#822727');
+      px(hx + 3, hy - 33 + bob, 1, 1, '#822727');
+    } else if (state.joy >= 25) {
+      px(hx - 2, hy - 32 + bob, 4, 1, '#822727');
+    } else {
+      px(hx - 2, hy - 31 + bob, 4, 1, '#553c9a');
+    }
+
+    // Чёрные волосы Никиты длиной до бровей (чёлка закрывает лоб ровно до глаз)
+    boxOut(hx - 10, hy - 48 + bob, 20, 6, '#121217');
+    px(hx - 10, hy - 43 + bob, 2, 7, '#121217');
+    px(hx + 8, hy - 43 + bob, 2, 7, '#121217');
+    // Пряди чёлки до бровей
+    px(hx - 8, hy - 42 + bob, 4, 3, '#121217');
+    px(hx - 3, hy - 42 + bob, 4, 4, '#121217');
+    px(hx + 2, hy - 42 + bob, 3, 3, '#121217');
+    px(hx + 6, hy - 42 + bob, 3, 3, '#121217');
+
+    // Табличка «Никита» и пиксельное сердечко
+    var beat = 3 + (state.attr / 100) * 7;
+    if (Math.sin(state.time * beat) > -0.2) {
+      drawHeart(hx - 17, hy - 40 + bob, '#ff3e6c');
+    }
+  }
+  function drawThoughtCloud() {
+    var cx = Math.round(GW * 0.68);
+    var cy = 46 + Math.round(Math.sin(state.time * 2) * 2);
+    var rw = 44 + Math.round(state.cloudPulse * 4);
+    var rh = 28 + Math.round(state.cloudPulse * 3);
+    state.cloudBox = { x: cx, y: cy, r: rw };
+
+    // Пиксельные пузырьки мыслей от головы Никиты к облачку
+    var hx = Math.round(GW * 0.28) + 8;
+    var hy = 66;
+    boxOut(hx + (cx - hx) * 0.28, hy + (cy - hy) * 0.28, 4, 4, '#ffffff');
+    boxOut(hx + (cx - hx) * 0.52, hy + (cy - hy) * 0.52, 7, 7, '#ffffff');
+
+    // Фон внутри облачка меняется от состояния ползунков!
+    var cloudBg = '#f7fafc';
+    if (state.joy < 25) cloudBg = '#cbd5e0'; // пасмурно при тучке
+    else if (state.attr >= 85) cloudBg = '#ffd6e4'; // ярко-розовый при "без ума"
+    else if (state.attr >= 55) cloudBg = '#ffe8f0';
+    else if (state.joy >= 85) cloudBg = '#fefcbf';
+
+    // Ступенчатое пиксельное облачко с чёрной обводкой
+    boxOut(cx - rw, cy - rh + 6, rw * 2, (rh - 6) * 2, cloudBg);
+    boxOut(cx - rw + 8, cy - rh, (rw - 8) * 2, rh * 2, cloudBg);
+    px(cx - rw + 1, cy - rh + 7, rw * 2 - 2, (rh - 6) * 2 - 2, cloudBg);
+    px(cx - rw + 9, cy - rh + 1, (rw - 8) * 2 - 2, rh * 2 - 2, cloudBg);
+
+    // Если вайб на минимуме — в облачке идёт пиксельный дождик
+    if (state.joy < 25) {
+      px(cx - 26, cy - 16, 14, 4, '#718096');
+      px(cx + 12, cy - 14, 14, 4, '#718096');
+      var dropY = Math.round((state.time * 24) % 16);
+      px(cx - 20, cy - 10 + dropY, 1, 3, '#4299e1');
+      px(cx + 18, cy - 8 + dropY, 1, 3, '#4299e1');
+    }
+
+    // Девушка Ксюша внутри облачка
+    var gx = cx;
+    var gy = cy + 6;
+
+    // 1. Задний слой тёмных волос длиной чуть ниже плеч
+    boxOut(gx - 13, gy - 19, 26, 34, '#1f1621');
+
+    // 2. Плечи / кофточка Ксюши
+    boxOut(gx - 11, gy + 2, 22, 12, state.attr >= 55 ? '#ff5c8a' : '#805ad5');
+
+    // 3. Шея и лицо Ксюши (чуть более тёмный, тёплый тон кожи #dba27d против #fad7b8 у Никиты)
+    var ksyushaSkin = '#dba27d';
+    px(gx - 3, gy - 2, 6, 4, ksyushaSkin);
+    boxOut(gx - 8, gy - 17, 16, 15, ksyushaSkin);
+
+    // Румянец Ксюши
+    if (state.attr >= 25 || state.joy >= 55) {
+      px(gx - 6, gy - 8, 3, 2, '#e5537a');
+      px(gx + 3, gy - 8, 3, 2, '#e5537a');
+    }
+
+    // Глаза Ксюши
+    px(gx - 5, gy - 11, 2, 2, '#140e17');
+    px(gx + 3, gy - 11, 2, 2, '#140e17');
+
+    // Улыбка Ксюши от вайба/радости
+    if (state.joy >= 55) {
+      px(gx - 3, gy - 6, 6, 2, '#742a2a');
+      px(gx - 4, gy - 7, 1, 1, '#742a2a');
+      px(gx + 3, gy - 7, 1, 1, '#742a2a');
+    } else if (state.joy >= 25) {
+      px(gx - 2, gy - 6, 4, 1, '#742a2a');
+    } else {
+      px(gx - 2, gy - 5, 4, 1, '#553c9a');
+    }
+
+    // 4. Верх волос и передние пряди тёмных волос чуть ниже плеч
+    boxOut(gx - 9, gy - 20, 18, 4, '#1f1621');
+    px(gx - 7, gy - 16, 5, 2, '#1f1621');
+    px(gx + 2, gy - 16, 5, 2, '#1f1621');
+    // Длинные боковые пряди ниже плеч
+    boxOut(gx - 12, gy - 16, 4, 31, '#1f1621');
+    boxOut(gx + 8, gy - 16, 4, 31, '#1f1621');
+
+    // Сердечки и звёздочки от уровня ползунков
+    if (state.attr >= 25) {
+      var dy = Math.round(Math.sin(state.time * 4));
+      drawHeart(gx - 22, gy - 10 + dy, '#ff3e6c');
+      if (state.attr >= 55) drawHeart(gx + 22, gy - 8 - dy, '#ff3e6c');
+      if (state.attr >= 85) drawHeart(gx - 24, gy + 6 - dy, '#ff3e6c');
+    }
+    if (state.joy >= 85) {
+      px(gx + 20, gy + 6, 2, 2, '#ffbe0b');
+      px(gx - 22, gy - 18, 2, 2, '#ffbe0b');
+    }
+
+    // Пиксельная табличка «Ксюша» сверху облачка
+  }
+  function handleTap(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    var x = ((clientX - rect.left) / rect.width) * GW;
+    var y = ((clientY - rect.top) / rect.height) * GH;
+
+    // Клик по облачку с Ксюшей
+    var dx = x - state.cloudBox.x;
+    var dy = y - state.cloudBox.y;
+    if (Math.abs(dx) <= state.cloudBox.r && Math.abs(dy) <= 32) {
+      state.cloudPulse = 1;
+      setStats(state.attr + 8, state.joy + 8);
+      for (var i = 0; i < 5; i++) spawnParticle(x, y, i % 2 === 0);
+      beep(740, 0.12, 0.025);
+      toast.textContent = 'Мысли о Ксюше стали ярче! ❤️';
+      return;
+    }
+
+    // Клик по тетради или кружке чая
+    var b = state.itemBox;
+    if (b.w > 0 && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      if (state.loc === 'class') {
+        state.writingTimer = 2.5;
+        beep(420, 0.08, 0.02);
+        toast.textContent = 'Никита усердно пишет конспект ✍️';
+      } else if (state.loc === 'home') {
+        setStats(state.attr, state.joy + 12);
+        beep(560, 0.1, 0.02);
+        toast.textContent = 'Тёплый чай поднял настроение ☕';
+      }
+      return;
+    }
+
+    spawnParticle(x, y, false);
+    beep(620, 0.06, 0.015);
+  }
+
+  canvas.addEventListener('pointerdown', function(e) {
+    handleTap(e.clientX, e.clientY);
+  });
+
+  var lastTime = performance.now();
+  function loop(now) {
+    var dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+    state.time += dt;
+
+    if (state.cloudPulse > 0) state.cloudPulse = Math.max(0, state.cloudPulse - dt * 3);
+    if (state.writingTimer > 0) state.writingTimer = Math.max(0, state.writingTimer - dt);
+
+    if (state.loc === 'class') {
+      state.teacherTimer += dt;
+      if (state.teacherTimer > 4.2) {
+        state.teacherLook = !state.teacherLook;
+        state.teacherTimer = 0;
+      }
+    }
+
+    if (state.attr >= 85 && Math.random() < dt * 2.5) {
+      spawnParticle(state.cloudBox.x, state.cloudBox.y - 8, false);
+    }
+
+    ctx.clearRect(0, 0, GW, GH);
+    drawSceneBg();
+    drawNikita();
+    drawThoughtCloud();
+
+    for (var i = state.particles.length - 1; i >= 0; i--) {
+      var p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt * 0.9;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      if (p.star) {
+        px(p.x, p.y, 2, 2, '#ffbe0b');
+      } else {
+        drawHeart(p.x, p.y, '#ff3e6c');
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
