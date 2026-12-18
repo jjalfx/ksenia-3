@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Мечты и Локации</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1a1c2c;
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  #top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    background: #141624;
+    border-bottom: 1px solid #2e3352;
+    z-index: 10;
+  }
+  .loc-btn {
+    background: #2c304b;
+    color: #e0e6ff;
+    border: 1px solid #444a73;
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .loc-btn.active {
+    background: #ff5c8a;
+    color: #fff;
+    border-color: #ff9eb5;
+  }
+  #sound-btn {
+    background: #3a3f63;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    width: 100%;
+    min-height: 200px;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #hint-toast {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: 94%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #controls {
+    background: #141624;
+    border-top: 1px solid #2e3352;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 10;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .slider-label {
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    min-width: 92px;
+  }
+  .step-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: none;
+    background: #333859;
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  input[type="range"] {
+    flex: 1;
+    height: 8px;
+    border-radius: 5px;
+    background: #333859;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid #fff;
+  }
+  #attr-slider::-webkit-slider-thumb { background: #ff5c8a; }
+  #joy-slider::-webkit-slider-thumb { background: #ffbe3b; }
+  .val-text {
+    color: #cfd6ff;
+    font-size: 13px;
+    font-weight: bold;
+    min-width: 36px;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<div id="top-bar">
+  <button class="loc-btn active" data-loc="class">🏫 На паре</button>
+  <button class="loc-btn" data-loc="park">🌳 Парк</button>
+  <button class="loc-btn" data-loc="home">🏠 Дома</button>
+  <button class="loc-btn" data-loc="roof">🌃 Крыша</button>
+  <button id="sound-btn">🔇</button>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="game"></canvas>
+  <div id="hint-toast">Нажимай на облачко мыслей или на тетрадь!</div>
+</div>
+
+<div id="controls">
+  <div class="slider-row">
+    <span class="slider-label">💓 Влечение</span>
+    <button class="step-btn" data-target="attr" data-delta="-10">−</button>
+    <input type="range" id="attr-slider" min="0" max="100" value="45">
+    <button class="step-btn" data-target="attr" data-delta="10">+</button>
+    <span class="val-text" id="attr-val">45%</span>
+  </div>
+  <div class="slider-row">
+    <span class="slider-label">✨ Радость</span>
+    <button class="step-btn" data-target="joy" data-delta="-10">−</button>
+    <input type="range" id="joy-slider" min="0" max="100" value="60">
+    <button class="step-btn" data-target="joy" data-delta="10">+</button>
+    <span class="val-text" id="joy-val">60%</span>
+  </div>
+</div>
+
+<script>
+(function() {
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var toast = document.getElementById('hint-toast');
+  var attrSlider = document.getElementById('attr-slider');
+  var joySlider = document.getElementById('joy-slider');
+  var attrVal = document.getElementById('attr-val');
+  var joyVal = document.getElementById('joy-val');
+  var soundBtn = document.getElementById('sound-btn');
+
+  var state = {
+    loc: 'class',
+    attr: 45,
+    joy: 60,
+    time: 0,
+    cloudPulse: 0,
+    writingTimer: 0,
+    teacherLook: false,
+    teacherTimer: 0,
+    particles: [],
+    bgParticles: [],
+    cloudRect: { x: 0, y: 0, r: 80 },
+    deskItemRect: { x: 0, y: 0, w: 0, h: 0 }
+  };
+
+  for (var i = 0; i < 24; i++) {
+    state.bgParticles.push({
+      x: Math.random(),
+      y: Math.random(),
+      s: 2 + Math.random() * 4,
+      sp: 0.0005 + Math.random() * 0.0015,
+      ph: Math.random() * Math.PI * 2
+    });
+  }
+
+  // Универсальный скруглённый прямоугольник для всех браузеров
+  function fillRoundRect(x, y, w, h, r) {
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  var audioCtx = null;
+  var soundOn = false;
+  var musicInterval = null;
+
+  function playTone(freq, dur, type, vol) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol || 0.04, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  soundBtn.addEventListener('click', function() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    if (soundOn && !musicInterval) {
+      var notes = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63];
+      var step = 0;
+      musicInterval = setInterval(function() {
+        if (soundOn) {
+          playTone(notes[step % notes.length], 0.9, 'sine', 0.025);
+          step++;
+        }
+      }, 850);
+    }
+  });
+
+  function updateValues(newAttr, newJoy) {
+    state.attr = Math.max(0, Math.min(100, newAttr));
+    state.joy = Math.max(0, Math.min(100, newJoy));
+    attrSlider.value = state.attr;
+    joySlider.value = state.joy;
+    attrVal.textContent = state.attr + '%';
+    joyVal.textContent = state.joy + '%';
+  }
+
+  attrSlider.addEventListener('input', function() { updateValues(+attrSlider.value, state.joy); });
+  joySlider.addEventListener('input', function() { updateValues(state.attr, +joySlider.value); });
+
+  var stepBtns = document.querySelectorAll('.step-btn');
+  for (var b = 0; b < stepBtns.length; b++) {
+    stepBtns[b].addEventListener('click', function() {
+      var delta = +this.getAttribute('data-delta');
+      var target = this.getAttribute('data-target');
+      if (target === 'attr') updateValues(state.attr + delta, state.joy);
+      else updateValues(state.attr, state.joy + delta);
+      playTone(520, 0.12, 'triangle', 0.04);
+    });
+  }
+
+  var locHints = {
+    class: 'Аудитория: нажимай на тетрадь, когда препод оборачивается!',
+    park: 'Парк: тапай по облачку под шелест осенних листьев.',
+    home: 'Дома: нажми на кружку чая или облачко для уютного вечера.',
+    roof: 'Ночная крыша: огни города и звёзды усиливают романтику.'
+  };
+
+  var locBtns = document.querySelectorAll('.loc-btn');
+  for (var l = 0; l < locBtns.length; l++) {
+    locBtns[l].addEventListener('click', function() {
+      for (var k = 0; k < locBtns.length; k++) locBtns[k].classList.remove('active');
+      this.classList.add('active');
+      state.loc = this.getAttribute('data-loc');
+      toast.textContent = locHints[state.loc];
+      playTone(440, 0.15, 'sine', 0.04);
+    });
+  }
+
+  function spawnHeart(x, y, isStar) {
+    state.particles.push({
+      x: x + (Math.random() - 0.5) * 40,
+      y: y + (Math.random() - 0.5) * 20,
+      vx: (Math.random() - 0.5) * 1.4,
+      vy: -1.2 - Math.random() * 1.5,
+      life: 1,
+      size: 12 + Math.random() * 8,
+      isStar: !!isStar
+    });
+  }
+
+  function resize() {
+    var wrap = document.getElementById('canvas-wrap');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, wrap.clientWidth * dpr);
+    canvas.height = Math.max(1, wrap.clientHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function drawBackground(w, h) {
+    if (state.loc === 'class') {
+      ctx.fillStyle = '#e8dfd1';
+      ctx.fillRect(0, 0, w, h);
+      var bw = Math.min(w * 0.56, 360);
+      var bh = Math.min(h * 0.34, 170);
+      var bx = w * 0.07;
+      var by = h * 0.14;
+      ctx.fillStyle = '#2b5842';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#8c5a32';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = '14px monospace';
+      ctx.fillText('E = mc²   ∫ f(x)dx', bx + 14, by + 32);
+      ctx.fillText('A + B -> ❤️?', bx + 14, by + 62);
+
+      var tx = bx + bw - 45;
+      var ty = by + bh + 10;
+      ctx.fillStyle = '#4a5568';
+      fillRoundRect(tx - 22, ty - 75, 44, 85, 10);
+      ctx.fillStyle = '#f5cba7';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 95, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e0';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 100, 18, Math.PI, 0);
+      ctx.fill();
+
+      if (state.teacherLook) {
+        ctx.fillStyle = '#1a202c';
+        ctx.fillRect(tx - 10, ty - 98, 7, 5);
+        ctx.fillRect(tx + 3, ty - 98, 7, 5);
+        if (state.writingTimer <= 0 && state.attr > 75) {
+          ctx.fillStyle = '#e53e3e';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText('!', tx - 3, ty - 122);
+        }
+      } else {
+        ctx.strokeStyle = '#d69e2e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx - 15, ty - 55);
+        ctx.lineTo(tx - 55, ty - 95);
+        ctx.stroke();
+      }
+    } else if (state.loc === 'park') {
+      var grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#87ceeb');
+      grad.addColorStop(0.65, '#d4f1f9');
+      grad.addColorStop(0.65, '#68b665');
+      grad.addColorStop(1, '#4a8f47');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#3b7a38';
+      ctx.beginPath();
+      ctx.arc(w * 0.15, h * 0.15, 95, 0, Math.PI * 2);
+      ctx.arc(w * 0.32, h * 0.1, 80, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f6ad55';
+      for (var p = 0; p < state.bgParticles.length; p++) {
+        var pt = state.bgParticles[p];
+        var px = ((pt.x + Math.sin(state.time * 1.5 + pt.ph) * 0.03) * w) % w;
+        var py = ((pt.y + state.time * pt.sp * 60) % 1) * h;
+        ctx.beginPath();
+        ctx.arc(px, py, pt.s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (state.loc === 'home') {
+      ctx.fillStyle = '#2d2438';
+      ctx.fillRect(0, 0, w, h);
+      var wx = w * 0.1, wy = h * 0.14, ww = Math.min(w * 0.35, 190), wh = Math.min(h * 0.34, 170);
+      ctx.fillStyle = '#151933';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.strokeStyle = '#6b4c35';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(wx, wy, ww, wh);
+      ctx.fillStyle = '#fefcbf';
+      ctx.beginPath();
+      ctx.arc(wx + ww * 0.7, wy + wh * 0.3, 18, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (state.loc === 'roof') {
+      var rgrad = ctx.createLinearGradient(0, 0, 0, h);
+      rgrad.addColorStop(0, '#0f132e');
+      rgrad.addColorStop(0.6, '#282554');
+      rgrad.addColorStop(1, '#3b2d5e');
+      ctx.fillStyle = rgrad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#fff';
+      for (var s = 0; s < state.bgParticles.length; s++) {
+        var st = state.bgParticles[s];
+        ctx.globalAlpha = 0.4 + 0.6 * Math.sin(state.time * 3 + st.ph);
+        ctx.beginPath();
+        ctx.arc(st.x * w, st.y * h * 0.6, st.s * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      var bCount = 10;
+      var bw2 = w / bCount;
+      for (var i = 0; i < bCount; i++) {
+        var bh2 = 70 + ((i * 53) % 110);
+        var bx2 = i * bw2;
+        var by2 = h * 0.72 - bh2;
+        ctx.fillStyle = '#14162b';
+        ctx.fillRect(bx2, by2, bw2 + 1, bh2 + 60);
+        ctx.fillStyle = i % 2 === 0 ? '#fbd38d' : '#90cdf4';
+        ctx.fillRect(bx2 + 8, by2 + 14, 6, 8);
+        ctx.fillRect(bx2 + 22, by2 + 30, 6, 8);
+      }
+      ctx.strokeStyle = '#718096';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.72);
+      ctx.lineTo(w, h * 0.72);
+      ctx.stroke();
+    }
+  }
+  function drawHeartIcon(x, y, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.3);
+    ctx.bezierCurveTo(-size, -size * 0.5, -size * 0.5, -size * 1.2, 0, -size * 0.4);
+    ctx.bezierCurveTo(size * 0.5, -size * 1.2, size, -size * 0.5, 0, size * 0.3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHero(w, h) {
+    var hx = w * 0.33;
+    var hy = h * 0.79;
+    var sway = Math.sin(state.time * 2.2) * 3;
+
+    if (state.loc === 'class') {
+      ctx.fillStyle = '#b77944';
+      ctx.fillRect(hx - 95, hy - 18, 210, 95);
+      var nx = hx + 25, ny = hy - 10;
+      state.deskItemRect = { x: nx, y: ny, w: 62, h: 38 };
+      ctx.fillStyle = state.writingTimer > 0 ? '#bee3f8' : '#ffffff';
+      ctx.fillRect(nx, ny, 62, 38);
+      ctx.strokeStyle = '#4a5568';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(nx, ny, 62, 38);
+    } else if (state.loc === 'home') {
+      ctx.fillStyle = '#6b4423';
+      ctx.fillRect(hx - 95, hy - 15, 220, 95);
+      var cx = hx + 45, cy = hy - 22;
+      state.deskItemRect = { x: cx - 15, y: cy - 15, w: 45, h: 45 };
+      ctx.fillStyle = '#ed8936';
+      ctx.fillRect(cx, cy, 22, 24);
+    } else if (state.loc === 'park') {
+      ctx.fillStyle = '#8c5327';
+      ctx.fillRect(hx - 90, hy + 10, 200, 22);
+      state.deskItemRect = { x: 0, y: 0, w: 0, h: 0 };
+    } else {
+      state.deskItemRect = { x: 0, y: 0, w: 0, h: 0 };
+    }
+
+    ctx.fillStyle = '#3182ce';
+    fillRoundRect(hx - 36 + sway * 0.5, hy - 68, 72, 75, 18);
+
+    ctx.fillStyle = '#fad7b8';
+    ctx.fillRect(hx - 10 + sway, hy - 84, 20, 20);
+    ctx.beginPath();
+    ctx.arc(hx + sway, hy - 106, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (state.attr > 25) {
+      ctx.fillStyle = 'rgba(255, 85, 120, ' + ((state.attr - 20) / 130) + ')';
+      ctx.beginPath();
+      ctx.arc(hx - 15 + sway, hy - 100, 5.5, 0, Math.PI * 2);
+      ctx.arc(hx + 15 + sway, hy - 100, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#1a202c';
+    ctx.beginPath();
+    ctx.arc(hx - 11 + sway, hy - 106, 3.2, 0, Math.PI * 2);
+    ctx.arc(hx + 11 + sway, hy - 106, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#742a2a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    var smileCurve = (state.joy - 45) * 0.14;
+    ctx.moveTo(hx - 8 + sway, hy - 93);
+    ctx.quadraticCurveTo(hx + sway, hy - 93 + smileCurve, hx + 8 + sway, hy - 93);
+    ctx.stroke();
+
+    // Чёрные волосы до бровей
+    ctx.fillStyle = '#141418';
+    ctx.beginPath();
+    ctx.arc(hx + sway, hy - 112, 32, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.lineTo(hx + 31 + sway, hy - 109);
+    ctx.lineTo(hx + 20 + sway, hy - 111);
+    ctx.lineTo(hx + 10 + sway, hy - 108);
+    ctx.lineTo(hx + sway, hy - 111);
+    ctx.lineTo(hx - 11 + sway, hy - 108);
+    ctx.lineTo(hx - 22 + sway, hy - 111);
+    ctx.lineTo(hx - 31 + sway, hy - 109);
+    ctx.closePath();
+    ctx.fill();
+
+    var beatSpeed = 3 + (state.attr / 100) * 8;
+    var scale = 1 + Math.sin(state.time * beatSpeed) * (0.1 + state.attr / 400);
+    drawHeartIcon(hx - 48, hy - 115, 11 * scale, '#ff4d79');
+  }
+
+  function drawThoughtCloud(w, h) {
+    var cx = Math.min(w * 0.67, w - 110);
+    var cy = Math.max(h * 0.31, 120) + Math.sin(state.time * 2) * 5;
+    var baseR = Math.min(w * 0.24, h * 0.24, 110) + state.cloudPulse * 8;
+    state.cloudRect = { x: cx, y: cy, r: baseR };
+
+    var hx = w * 0.33;
+    var hy = h * 0.79 - 135;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    var steps = [0.25, 0.52];
+    for (var idx = 0; idx < steps.length; idx++) {
+      var t = steps[idx];
+      var bx = hx + (cx - hx) * t;
+      var by = hy + (cy - hy) * t + Math.sin(state.time * 3 + idx) * 3;
+      ctx.beginPath();
+      ctx.arc(bx, by, 7 + idx * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 120, 160, 0.35)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#fff9fb';
+    ctx.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var ang = (i / 8) * Math.PI * 2;
+      var px = cx + Math.cos(ang) * (baseR * 0.72);
+      var py = cy + Math.sin(ang) * (baseR * 0.58);
+      ctx.arc(px, py, baseR * 0.42, 0, Math.PI * 2);
+    }
+    ctx.arc(cx, cy, baseR * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    var innerR = baseR * 0.78;
+    var bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, innerR);
+    bgGrad.addColorStop(0, state.joy > 50 ? '#fff0d6' : '#edf2f7');
+    bgGrad.addColorStop(1, state.attr > 55 ? '#ffd6e4' : '#e2e8f0');
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Девушка в облачке (тёмные волосы чуть ниже плеч)
+    var gy = cy + 12;
+    var gx = cx;
+    ctx.fillStyle = '#231924';
+    fillRoundRect(gx - 34, gy - 42, 68, 86, 26);
+
+    ctx.fillStyle = state.attr > 50 ? '#ff7597' : '#9f7aea';
+    fillRoundRect(gx - 28, gy + 12, 56, 36, 16);
+
+    ctx.fillStyle = '#ffe0c8';
+    ctx.fillRect(gx - 7, gy - 2, 14, 16);
+    ctx.beginPath();
+    ctx.arc(gx, gy - 20, 23, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (state.attr > 30 || state.joy > 50) {
+      ctx.fillStyle = 'rgba(255, 105, 140, 0.38)';
+      ctx.beginPath();
+      ctx.arc(gx - 12, gy - 15, 4.5, 0, Math.PI * 2);
+      ctx.arc(gx + 12, gy - 15, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#2d1e2f';
+    ctx.beginPath();
+    ctx.arc(gx - 8, gy - 21, 2.8, 0, Math.PI * 2);
+    ctx.arc(gx + 8, gy - 21, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#9b2c2c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    var gSmile = (state.joy - 35) * 0.16;
+    ctx.moveTo(gx - 7, gy - 10);
+    ctx.quadraticCurveTo(gx, gy - 10 + gSmile, gx + 7, gy - 10);
+    ctx.stroke();
+
+    ctx.fillStyle = '#231924';
+    ctx.beginPath();
+    ctx.arc(gx, gy - 24, 25, Math.PI, 0);
+    ctx.fill();
+    fillRoundRect(gx - 28, gy - 24, 11, 68, 6);
+    fillRoundRect(gx + 17, gy - 24, 11, 68, 6);
+
+    if (state.attr > 40) {
+      drawHeartIcon(gx - 42, gy - 32 + Math.sin(state.time * 4) * 3, 9, '#ff4d79');
+      drawHeartIcon(gx + 42, gy - 25 + Math.cos(state.time * 4) * 3, 10, '#ff4d79');
+    }
+    if (state.joy > 65) {
+      ctx.fillStyle = '#ecc94b';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('✨', gx + 34, gy + 15);
+      ctx.fillText('✨', gx - 48, gy + 10);
+    }
+  }
+  function handleTap(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    var x = clientX - rect.left;
+    var y = clientY - rect.top;
+
+    var dx = x - state.cloudRect.x;
+    var dy = y - state.cloudRect.y;
+    if (Math.sqrt(dx * dx + dy * dy) <= state.cloudRect.r) {
+      state.cloudPulse = 1;
+      updateValues(state.attr + 4, state.joy + 4);
+      for (var i = 0; i < 5; i++) spawnHeart(x, y, i % 2 === 0);
+      playTone(660, 0.18, 'sine', 0.05);
+      toast.textContent = 'Мысли стали ещё теплее! (+влечение, +радость)';
+      return;
+    }
+
+    var d = state.deskItemRect;
+    if (d.w > 0 && x >= d.x && x <= d.x + d.w && y >= d.y && y <= d.y + d.h) {
+      if (state.loc === 'class') {
+        state.writingTimer = 2.5;
+        playTone(380, 0.1, 'triangle', 0.04);
+        toast.textContent = 'Ты усердно делаешь вид, что пишешь конспект ✍️';
+      } else if (state.loc === 'home') {
+        updateValues(state.attr, state.joy + 6);
+        playTone(500, 0.15, 'sine', 0.04);
+        toast.textContent = 'Глоток тёплого чая поднимает настроение ☕';
+      }
+      return;
+    }
+
+    spawnHeart(x, y, false);
+    playTone(580, 0.1, 'sine', 0.02);
+  }
+
+  canvas.addEventListener('pointerdown', function(e) {
+    handleTap(e.clientX, e.clientY);
+  });
+
+  var lastTime = performance.now();
+  function loop(now) {
+    var dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+    state.time += dt;
+
+    if (state.cloudPulse > 0) state.cloudPulse = Math.max(0, state.cloudPulse - dt * 3);
+    if (state.writingTimer > 0) state.writingTimer = Math.max(0, state.writingTimer - dt);
+
+    if (state.loc === 'class') {
+      state.teacherTimer += dt;
+      if (state.teacherTimer > 4.5) {
+        state.teacherLook = !state.teacherLook;
+        state.teacherTimer = 0;
+      }
+    }
+
+    if (state.attr > 70 && Math.random() < dt * 2.5) {
+      spawnHeart(state.cloudRect.x, state.cloudRect.y - 20, false);
+    }
+
+    var wrap = document.getElementById('canvas-wrap');
+    var w = wrap.clientWidth;
+    var h = wrap.clientHeight;
+
+    ctx.clearRect(0, 0, w, h);
+    drawBackground(w, h);
+    drawHero(w, h);
+    drawThoughtCloud(w, h);
+
+    for (var i = state.particles.length - 1; i >= 0; i--) {
+      var p = state.particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= dt * 0.9;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = p.life;
+      if (p.isStar) {
+        ctx.font = Math.round(p.size) + 'px sans-serif';
+        ctx.fillText('✨', p.x, p.y);
+      } else {
+        drawHeartIcon(p.x, p.y, p.size * 0.6, '#ff4d79');
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
